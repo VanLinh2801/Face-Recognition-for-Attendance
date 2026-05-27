@@ -76,3 +76,11 @@ Thumbs.db
 *.pth
 *.zip
 *.bin
+
+
+# env files
+.env
+.env.*
+!.env.example
+!.env.app.example
+!.env.e2e.example
