@@ -20,8 +20,6 @@ Nếu máy có NVIDIA GPU và đã cài NVIDIA Container Toolkit:
 
 ```bash
 docker compose --env-file .env.app -f docker-compose.yml -f docker-compose.gpu.yml up --build -d
-docker-c0mpose --env-file .env.app -f docker-compose.yml -f docker-compose.gpu.yml build 
-docker compose --env-file .env.app -f docker-compose.yml -f docker-compose.gpu.yml up -d
 
 ```
 
