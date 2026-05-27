@@ -6,13 +6,11 @@ from app.utils.logger import logger
 
 class StreamReader:
     """
-    Đọc RTSP/Camera bằng background thread riêng.
-    
-    Vấn đề với cap.read() trực tiếp trong asyncio:
-    - OpenCV buffer nhiều frame → đọc nhiều lần liên tiếp → frame giống nhau → motion_ratio = 0
-    
-    Giải pháp: Background thread liên tục gọi cap.read() để XẢ BUFFER,
-    chỉ lưu lại frame MỚI NHẤT. Main loop lấy frame từ biến shared.
+    Read RTSP/camera frames in a background thread.
+
+    Only the newest frame is kept, and each frame is delivered once. If the
+    source disconnects, the cached frame is cleared so downstream processors
+    cannot keep working on stale pixels.
     """
 
     def __init__(self, source: str):
@@ -27,44 +25,45 @@ class StreamReader:
         self._thread = None
         self._running = False
         self._connected = False
+        self._status_changed = False
         self._frame_count = 0
-        self._fps_start = time.time()
+        self._latest_frame_id = 0
+        self._last_read_frame_id = 0
 
     def connect(self) -> bool:
-        """Mở kết nối và khởi động background reader thread."""
-        if isinstance(self.source, str) and self.source.startswith("rtsp"):
-            import os
-            os.environ["OPENCV_FFMPEG_CAPTURE_OPTIONS"] = "rtsp_transport;tcp"
-            self.cap = cv2.VideoCapture(self.source, cv2.CAP_FFMPEG)
-        else:
-            self.cap = cv2.VideoCapture(self.source)
+        """Open the camera source and start the background reader thread."""
+        self.cap = self._open_capture()
 
         if not self.cap.isOpened():
             logger.error(f"Failed to open camera source: {self.source}")
             return False
 
         logger.info(f"Successfully connected to camera: {self.source}")
-        self._connected = True
+        self._set_connected()
         self._running = True
 
-        # Khởi động background thread xả buffer
         self._thread = threading.Thread(
             target=self._reader_loop,
             name=f"StreamReader-{self.source}",
-            daemon=True
+            daemon=True,
         )
         self._thread.start()
         logger.info(f"Background reader thread started for: {self.source}")
         return True
 
+    def _open_capture(self):
+        if isinstance(self.source, str) and self.source.startswith("rtsp"):
+            import os
+
+            os.environ["OPENCV_FFMPEG_CAPTURE_OPTIONS"] = "rtsp_transport;tcp"
+            return cv2.VideoCapture(self.source, cv2.CAP_FFMPEG)
+        return cv2.VideoCapture(self.source)
+
     def _reader_loop(self):
-        """
-        Background thread: liên tục đọc và xả buffer RTSP.
-        Chỉ lưu lại frame mới nhất vào self._latest_frame.
-        """
         reconnect_delay = 1.0
         while self._running:
             if self.cap is None or not self.cap.isOpened():
+                self._set_disconnected(clear_capture=False)
                 logger.warning(f"Stream disconnected, reconnecting in {reconnect_delay}s...")
                 time.sleep(reconnect_delay)
                 self._reconnect()
@@ -74,46 +73,76 @@ class StreamReader:
             if ret and frame is not None:
                 with self._lock:
                     self._latest_frame = frame
+                    self._latest_frame_id += 1
                 self._frame_count += 1
+                continue
 
-                if self._frame_count % 100 == 0:
-                    pass
-
-                # self._frame_count += 1 (keeping count but removing logs)
-                self._frame_count += 1
-            else:
-                logger.warning(f"Failed to read frame from: {self.source}")
-                time.sleep(0.1)
+            logger.warning(f"Failed to read frame from: {self.source}")
+            self._set_disconnected(clear_capture=True)
+            time.sleep(reconnect_delay)
+            self._reconnect()
 
     def _reconnect(self):
-        """Thử kết nối lại."""
+        """Try to reconnect to the source."""
         if self.cap:
             self.cap.release()
-        if isinstance(self.source, str) and self.source.startswith("rtsp"):
-            import os
-            os.environ["OPENCV_FFMPEG_CAPTURE_OPTIONS"] = "rtsp_transport;tcp"
-            self.cap = cv2.VideoCapture(self.source, cv2.CAP_FFMPEG)
-        else:
-            self.cap = cv2.VideoCapture(self.source)
+
+        self.cap = self._open_capture()
 
         if self.cap.isOpened():
+            with self._lock:
+                self._latest_frame = None
+                self._latest_frame_id += 1
+                self._last_read_frame_id = self._latest_frame_id
+            self._set_connected()
             logger.info(f"Reconnected to: {self.source}")
         else:
+            self._set_disconnected(clear_capture=False)
             logger.error(f"Reconnect failed for: {self.source}")
 
     def read_frame(self):
         """
-        Trả về frame MỚI NHẤT (non-blocking).
-        Được gọi từ main loop / asyncio.to_thread.
+        Return the latest frame once. Returning None can mean either no frame
+        is available yet or the latest frame was already consumed.
         """
         with self._lock:
             if self._latest_frame is None:
                 return None
-            # Trả bản copy để tránh race condition
+            if self._latest_frame_id == self._last_read_frame_id:
+                return None
+            self._last_read_frame_id = self._latest_frame_id
             return self._latest_frame.copy()
 
+    def consume_status_change(self):
+        with self._lock:
+            if not self._status_changed:
+                return None
+            self._status_changed = False
+            return "connected" if self._connected else "disconnected"
+
+    def _set_connected(self):
+        with self._lock:
+            if not self._connected:
+                self._status_changed = True
+            self._connected = True
+
+    def _set_disconnected(self, clear_capture: bool):
+        cap = None
+        with self._lock:
+            if self._connected:
+                self._status_changed = True
+            self._connected = False
+            self._latest_frame = None
+            self._latest_frame_id += 1
+            self._last_read_frame_id = self._latest_frame_id
+            if clear_capture:
+                cap = self.cap
+                self.cap = None
+        if cap:
+            cap.release()
+
     def release(self):
-        """Dừng thread và giải phóng tài nguyên."""
+        """Stop the reader thread and release resources."""
         self._running = False
         if self._thread and self._thread.is_alive():
             self._thread.join(timeout=2.0)

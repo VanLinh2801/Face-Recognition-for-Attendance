@@ -8,7 +8,10 @@ import asyncio
 
 from contextlib import asynccontextmanager
 
-camera_manager = CameraManager(process_callback=pipeline_service.handle_realtime_frame)
+camera_manager = CameraManager(
+    process_callback=pipeline_service.handle_realtime_frame,
+    stream_status_callback=pipeline_service.handle_stream_status,
+)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):

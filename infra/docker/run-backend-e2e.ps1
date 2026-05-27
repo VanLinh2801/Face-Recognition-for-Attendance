@@ -4,6 +4,10 @@ param(
 
 $ErrorActionPreference = "Stop"
 
+if (-not (Test-Path ".env.e2e")) {
+    Copy-Item ".env.e2e.example" ".env.e2e"
+}
+
 $composeArgs = @("--env-file", ".env.e2e", "-f", "docker-compose.yml", "-f", "docker-compose.e2e.yml")
 
 function Invoke-Compose {

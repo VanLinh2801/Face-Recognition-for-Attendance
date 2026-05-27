@@ -137,6 +137,11 @@ class FaceTracker(BaseProcessor):
     def prune_expired(self):
         self._cleanup_tracks(time.time())
 
+    def reset(self):
+        self.tracks.clear()
+        self._filter_passed.clear()
+        self._previous_track_ids.clear()
+
     def sync_filter_passed(self, filter_result: dict):
         """
         Được gọi SAU quality filter.

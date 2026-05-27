@@ -10,8 +10,8 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@tailwindcss/postcss": "4.2.4",
     "@swc/helpers": "0.5.21",
+    "@tailwindcss/postcss": "4.2.4",
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",
     "lucide-react": "1.14.0",
@@ -19,9 +19,9 @@
     "next-intl": "4.12.0",
     "react": "19.2.5",
     "react-dom": "19.2.5",
-    "recharts": "3.8.1",
     "tailwind-merge": "3.5.0",
-    "tailwindcss": "4.2.4"
+    "tailwindcss": "4.2.4",
+    "xlsx": "^0.18.5"
   },
   "devDependencies": {
     "@types/node": "25.6.0",

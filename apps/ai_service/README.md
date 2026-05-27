@@ -1,5 +1,19 @@
 # AI Service
 
+Full-stack Docker is owned by the repository root:
+
+```bash
+docker compose --env-file .env.app up --build -d
+```
+
+GPU mode:
+
+```bash
+docker compose --env-file .env.app -f docker-compose.yml -f docker-compose.gpu.yml up --build -d
+```
+
+For local AI-service-only development, copy `.env.local.example` to `.env` in this folder.
+
 Microservice chịu trách nhiệm toàn bộ logic nhận diện khuôn mặt trong hệ thống Camera AI Attendance.
 
 ## Trách nhiệm
@@ -126,7 +140,7 @@ LOG_LEVEL=INFO
 
 ```bash
 # Từ root của repo
-docker-compose up redis qdrant minio -d
+docker compose --env-file .env.app up -d redis qdrant minio
 ```
 
 ### 5. Chạy service

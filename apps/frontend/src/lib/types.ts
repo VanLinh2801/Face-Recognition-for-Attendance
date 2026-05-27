@@ -72,6 +72,45 @@ export type AttendanceEvent = {
   is_valid: boolean;
 };
 
+export type AttendancePresenceStatus = "present" | "late" | "absent";
+
+export type AttendancePresenceDay = {
+  person_id: string;
+  work_date: string;
+  first_event: AttendanceEvent | null;
+  last_event: AttendanceEvent | null;
+  first_seen_at: string | null;
+  last_seen_at: string | null;
+  recognition_count: number;
+  status: AttendancePresenceStatus;
+};
+
+export type AttendanceDailyPresenceResponse = {
+  work_date: string;
+  items: AttendancePresenceDay[];
+};
+
+export type AttendancePresenceReportRow = {
+  person_id: string;
+  present_days: number;
+  late_days: number;
+  absent_days: number;
+  total_recognitions: number;
+};
+
+export type AttendancePresenceReportResponse = {
+  from_date: string;
+  to_date: string;
+  items: AttendancePresenceReportRow[];
+};
+
+export type AttendancePersonPresenceReportResponse = {
+  person_id: string;
+  from_date: string;
+  to_date: string;
+  items: AttendancePresenceDay[];
+};
+
 export type RecognitionEvent = {
   id: string;
   person_id: string;

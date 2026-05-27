@@ -196,7 +196,7 @@ services:
   ai-service:
     build:
       context: .
-      dockerfile: apps/ai_service/${AI_SERVICE_DOCKERFILE:-Dockerfile.cpu}
+      dockerfile: apps/ai_service/Dockerfile.cpu
     env_file:
       - .env.app
     environment:
@@ -215,7 +215,7 @@ services:
       # AI Models — provider set auto by entrypoint.sh at runtime
       INSIGHTFACE_MODEL_NAME: ${INSIGHTFACE_MODEL_NAME:-antelopev2}
       INSIGHTFACE_MODEL_DIR: /app/models/insightface
-      INSIGHTFACE_CTX_ID: ${INSIGHTFACE_CTX_ID:-0}
+      INSIGHTFACE_CTX_ID: ${INSIGHTFACE_CTX_ID:--1}
       ANTI_SPOOF_MODEL_PATH: /app/models/anti_spoof/minifasnet.onnx
       # Thresholds
       RECOGNITION_THRESHOLD: ${RECOGNITION_THRESHOLD:-0.60}
@@ -227,13 +227,6 @@ services:
     volumes:
       - ai_models:/app/models
       - ./apps/ai_service/models/insightface:/app/models/insightface
-    deploy:
-      resources:
-        reservations:
-          devices:
-            - driver: nvidia
-              count: all
-              capabilities: [gpu]
     depends_on:
       redis:
         condition: service_healthy
@@ -249,7 +242,7 @@ services:
   pipeline:
     build:
       context: .
-      dockerfile: apps/pipeline/${PIPELINE_DOCKERFILE:-Dockerfile.cpu}
+      dockerfile: apps/pipeline/Dockerfile.cpu
     env_file:
       - .env.app
     environment:
@@ -287,13 +280,6 @@ services:
       - "${PIPELINE_HOST_PORT:-8002}:8000"
     volumes:
       - pipeline_models:/app/app/models
-    deploy:
-      resources:
-        reservations:
-          devices:
-            - driver: nvidia
-              count: all
-              capabilities: [gpu]
     depends_on:
       redis:
         condition: service_healthy

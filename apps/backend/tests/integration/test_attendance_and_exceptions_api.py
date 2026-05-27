@@ -55,6 +55,49 @@ class _FakeHourlyStats:
         self.items = [_FakeHourlyStat("08:00", 4, 3, 1, 2)]
 
 
+class _FakePresenceDay:
+    def __init__(self, work_date=None):
+        event = _FakeAttendanceEvent()
+        self.person_id = event.person_id
+        self.work_date = work_date or date.today()
+        self.first_event = event
+        self.last_event = event
+        self.first_seen_at = event.recognized_at
+        self.last_seen_at = event.recognized_at
+        self.recognition_count = 1
+        self.status = "present"
+
+
+class _FakeDailyPresence:
+    def __init__(self):
+        self.work_date = date.today()
+        self.items = [_FakePresenceDay(self.work_date)]
+
+
+class _FakePresenceReportItem:
+    def __init__(self):
+        self.person_id = uuid4()
+        self.present_days = 1
+        self.late_days = 0
+        self.absent_days = 0
+        self.total_recognitions = 1
+
+
+class _FakePresenceReport:
+    def __init__(self):
+        self.from_date = date.today()
+        self.to_date = date.today()
+        self.items = [_FakePresenceReportItem()]
+
+
+class _FakePersonPresenceReport:
+    def __init__(self, person_id=None):
+        self.person_id = person_id or uuid4()
+        self.from_date = date.today()
+        self.to_date = date.today()
+        self.items = [_FakePresenceDay(self.from_date)]
+
+
 class _FakeAttendanceListUseCase:
     def execute(self, _query):
         return type("R", (), {"items": [_FakeAttendanceEvent()], "total": 1, "page": 1, "page_size": 20})()
@@ -78,6 +121,21 @@ class _FakeAttendanceSummaryUseCase:
 class _FakeAttendanceHourlyStatsUseCase:
     def execute(self, _work_date):
         return _FakeHourlyStats()
+
+
+class _FakeAttendanceDailyPresenceUseCase:
+    def execute(self, _work_date):
+        return _FakeDailyPresence()
+
+
+class _FakeAttendancePresenceReportUseCase:
+    def execute(self, **_kwargs):
+        return _FakePresenceReport()
+
+
+class _FakeAttendancePersonPresenceReportUseCase:
+    def execute(self, **kwargs):
+        return _FakePersonPresenceReport(kwargs.get("person_id"))
 
 
 class _FakeAttendanceExceptionUseCases:
@@ -154,6 +212,9 @@ def test_attendance_and_exceptions_api(monkeypatch):
     app_main.app.dependency_overrides[dependencies.get_list_person_attendance_history_use_case] = lambda: _FakeAttendanceHistoryUseCase()
     app_main.app.dependency_overrides[dependencies.get_get_attendance_daily_summary_use_case] = lambda: _FakeAttendanceSummaryUseCase()
     app_main.app.dependency_overrides[dependencies.get_get_attendance_hourly_stats_use_case] = lambda: _FakeAttendanceHourlyStatsUseCase()
+    app_main.app.dependency_overrides[dependencies.get_get_attendance_daily_presence_use_case] = lambda: _FakeAttendanceDailyPresenceUseCase()
+    app_main.app.dependency_overrides[dependencies.get_get_attendance_presence_report_use_case] = lambda: _FakeAttendancePresenceReportUseCase()
+    app_main.app.dependency_overrides[dependencies.get_get_attendance_person_presence_report_use_case] = lambda: _FakeAttendancePersonPresenceReportUseCase()
     app_main.app.dependency_overrides[dependencies.get_create_attendance_exception_use_case] = lambda: type(
         "UC", (), {"execute": attendance_ex.create}
     )()
@@ -181,6 +242,13 @@ def test_attendance_and_exceptions_api(monkeypatch):
         hourly_response = client.get(f"/api/v1/attendance/hourly-stats?work_date={date.today().isoformat()}")
         assert hourly_response.status_code == 200
         assert hourly_response.json()["items"][0]["alerts"] == 2
+        assert client.get(f"/api/v1/attendance/presence/daily?work_date={date.today().isoformat()}").status_code == 200
+        assert client.get(
+            f"/api/v1/attendance/presence/report?from_date={date.today().isoformat()}&to_date={date.today().isoformat()}"
+        ).status_code == 200
+        assert client.get(
+            f"/api/v1/attendance/persons/{uuid4()}/presence-report?from_date={date.today().isoformat()}&to_date={date.today().isoformat()}"
+        ).status_code == 200
 
         too_old = (datetime.now(timezone.utc) - timedelta(days=8)).isoformat()
         too_future = (datetime.now(timezone.utc) + timedelta(days=1)).isoformat()

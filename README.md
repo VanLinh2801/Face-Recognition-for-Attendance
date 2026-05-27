@@ -1,80 +1,101 @@
 # Face Recognition Attendance
 
-Monorepo scaffold for a camera-based attendance system with four app boundaries:
+Monorepo cho hệ thống chấm công bằng camera với 4 service chính:
 
-- `frontend`: user-facing dashboard
-- `backend`: business logic and PostgreSQL owner
-- `ai_service`: face recognition and Qdrant owner
-- `pipeline`: camera ingestion and realtime event pipeline
+- `frontend`: dashboard người dùng.
+- `backend`: nghiệp vụ, API, PostgreSQL, MinIO metadata.
+- `ai_service`: nhận diện khuôn mặt, anti-spoofing, Qdrant.
+- `pipeline`: đọc camera/RTSP, detect/track face, phát realtime bbox.
 
-## Repo layout
+## Chạy Toàn Bộ Bằng Docker
 
-- `apps/`: application services with minimal bootstrap only
-- `packages/contracts/`: shared API schemas between services
-- `packages/common/`: shared technical utilities only
-- `packages/clients/`: reusable HTTP/storage clients
-- `infra/`: local infrastructure config
-- `tests_shared/fixtures/`: shared payloads, images, videos for testing
-- `tools/mock_*`: mock services for independent development
-
-## Development principle
-
-Work contract-first:
-
-1. Define request/response schemas in `packages/contracts/`
-2. Build mocks in `tools/`
-3. Implement each service independently
-4. Integrate after contracts are stable
-
-## Folder ownership rule
-
-This repo does not predefine the internal folder structure of `backend`, `ai_service`, or `pipeline`.
-
-Only the following are fixed up front:
-
-- app boundaries in `apps/`
-- shared contracts in `packages/contracts/`
-- local infrastructure in `infra/`
-- shared fixtures and mocks for independent testing
-
-Each owner can organize internal folders inside their service when the implementation becomes clear.
-
----
-
-## 🚀 Quick Start (Docker)
-
-Để chạy dự án trên máy mới, hãy làm theo các bước sau:
-
-### 1. Chuẩn bị biến môi trường (Environment Variables)
-Vì các file cấu hình `.env` không được đẩy lên Git vì lý do bảo mật, bạn cần tạo chúng từ file mẫu:
+Mặc định stack chạy bằng CPU để an toàn trên máy mới, không yêu cầu NVIDIA runtime.
 
 ```bash
-# Tại thư mục gốc của dự án
-cp .env.example .env.app
-```
-*Sau đó, bạn có thể mở file `.env.app` để chỉnh sửa các thông số như Cổng (Ports), User/Password nếu cần.*
-
-### 2. Khởi động hệ thống với Docker
-Đảm bảo bạn đã cài đặt **Docker** và **Docker Compose**. Chạy lệnh sau:
-
-```bash
+cp .env.app.example .env.app
 docker compose --env-file .env.app up --build -d
 ```
 
-### 3. Khởi tạo dữ liệu ban đầu
-Sau khi các container đã chạy, bạn cần khởi tạo Consumer Groups cho Redis (chỉ cần chạy một lần):
+Nếu máy có NVIDIA GPU và đã cài NVIDIA Container Toolkit:
 
 ```bash
-# Tạo group cho Backend
-docker compose exec redis redis-cli XGROUP CREATE ai_backend backend-consumers $ MKSTREAM
+docker compose --env-file .env.app -f docker-compose.yml -f docker-compose.gpu.yml up --build -d
+docker-c0mpose --env-file .env.app -f docker-compose.yml -f docker-compose.gpu.yml build 
+docker compose --env-file .env.app -f docker-compose.yml -f docker-compose.gpu.yml up -d
 
-# Tạo group cho AI Service
-docker compose exec redis redis-cli XGROUP CREATE pipeline_ai ai-consumers $ MKSTREAM
 ```
 
-### 4. Truy cập hệ thống
-- **Frontend Dashboard**: [http://localhost:3000](http://localhost:3000)
-- **Backend API Docs**: [http://localhost:8000/docs](http://localhost:8000/docs)
-- **MinIO Console**: [http://localhost:9001](http://localhost:9001)
-- **Qdrant Dashboard**: [http://localhost:6333/dashboard](http://localhost:6333/dashboard)
+Kiểm tra cấu hình trước khi chạy:
 
+```bash
+docker compose --env-file .env.app config
+docker compose --env-file .env.app -f docker-compose.yml -f docker-compose.gpu.yml config
+```
+
+Tắt stack:
+
+```bash
+docker compose --env-file .env.app down
+```
+
+Xóa cả dữ liệu volume local:
+
+```bash
+docker compose --env-file .env.app down -v
+```
+
+## URL Sau Khi Chạy
+
+- Frontend: http://localhost:3000
+- Backend API docs: http://localhost:8000/docs
+- Pipeline bbox WebSocket: ws://localhost:8002/ws/bbox
+- MediaMTX RTSP: rtsp://localhost:8554/mystream
+- MediaMTX WebRTC: http://localhost:8889/mystream/whep
+- MinIO Console: http://localhost:9001
+- Qdrant Dashboard: http://localhost:6333/dashboard
+
+## Camera / RTSP
+
+Stack đã có service `mediamtx`. Pipeline mặc định đọc:
+
+```env
+CAMERA_SOURCES=rtsp://mediamtx:8554/mystream
+```
+
+Từ máy host, đẩy camera hoặc video vào MediaMTX qua:
+
+```text
+rtsp://localhost:8554/mystream
+```
+
+Xem lệnh ffmpeg mẫu trong [apps/pipeline/README.md](apps/pipeline/README.md).
+
+## File Khởi Chạy
+
+Các file chính:
+
+- `docker-compose.yml`: full stack CPU-safe, dùng cho máy mới.
+- `docker-compose.gpu.yml`: override GPU cho `ai-service` và `pipeline`.
+- `docker-compose.e2e.yml`: override cho backend e2e tests.
+- `.env.app`: env local thật, không commit.
+- `.env.app.example`: template cho `.env.app`.
+- `.env.e2e.example`: template cho `.env.e2e`.
+- `apps/*/.env.local.example`: template khi chạy từng service ngoài Docker.
+
+Các file `.env`, `.env.*`, và `apps/*/.env*` là cấu hình local/private, trừ các file `*.example`.
+
+## Repo Layout
+
+- `apps/`: application services.
+- `packages/contracts/`: schema/event contracts dùng chung.
+- `packages/common/`: tiện ích dùng chung.
+- `packages/clients/`: reusable clients.
+- `infra/`: ghi chú/hạ tầng phụ trợ.
+- `tests_shared/`: fixtures dùng chung cho test.
+- `tools/`: mock tools và utilities.
+
+## Ghi Chú Vận Hành
+
+- Redis consumer groups được tạo tự động bởi các service consumer khi khởi động.
+- CPU là default vì không phụ thuộc NVIDIA driver/runtime.
+- GPU mode chỉ nên dùng khi host đã chạy được `nvidia-smi` và Docker nhìn thấy GPU.

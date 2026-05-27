@@ -32,6 +32,24 @@ class PipelineService:
         self._motion_skip_streak = 0
         self._incomplete_track_ids: set = set()
 
+    async def handle_stream_status(self, source_id: str, status: str):
+        if status == "disconnected":
+            logger.warning("[PIPELINE] Camera source disconnected: %s. Clearing realtime state.", source_id)
+            await self._reset_realtime_state(source_id, "stream_disconnected")
+        elif status == "connected":
+            logger.info("[PIPELINE] Camera source connected: %s", source_id)
+
+    async def _reset_realtime_state(self, source_id: str, reason: str):
+        self.face_tracker.reset()
+        self.motion_processor.reset()
+        self.track_frame_refs.clear()
+        self._incomplete_track_ids.clear()
+        self._no_face_streak = 0
+        self._motion_skip_streak = 0
+        self._last_detector_scan = 0.0
+
+        await self._broadcast_clear(source_id, reason)
+
     async def handle_realtime_frame(self, source_id: str, frame):
         capture_perf = time.perf_counter()
         captured_at_ms = time.time() * 1000.0
@@ -86,6 +104,8 @@ class PipelineService:
         )
         detections = context.get('detections', [])
         if not detections:
+            if has_active_tracks or incomplete_tracks_exist:
+                await self._broadcast_clear(source_id, "no_detections")
             self._no_face_streak += 1
             if self._no_face_streak % 30 == 1:
                 logger.debug(f"[DETECTOR] No face x{self._no_face_streak}")
@@ -397,6 +417,10 @@ class PipelineService:
     async def _broadcast_bboxes(self, context: dict):
         from app.websocket.bbox_broadcaster import bbox_broadcaster
         await bbox_broadcaster.broadcast_detections(context)
+
+    async def _broadcast_clear(self, source_id: str, reason: str):
+        from app.websocket.bbox_broadcaster import bbox_broadcaster
+        await bbox_broadcaster.broadcast_clear(source_id, reason)
 
     def _dispatch_background_upload(self, source_id, frame):
         safe_source_id = str(source_id).replace("://", "_").replace("/", "_").replace(":", "_").replace(".", "_")

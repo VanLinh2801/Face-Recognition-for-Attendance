@@ -13,4 +13,17 @@ Các tầng chính:
 Trạng thái hiện tại: đây là skeleton thư mục để bắt đầu implementation phase 1.
 
 
-uvicorn app.main:app --reload --port 8002
+## Running
+
+Full-stack Docker is owned by the repository root:
+
+```bash
+docker compose --env-file .env.app up --build -d
+```
+
+Local backend-only development:
+
+```bash
+cp .env.local.example .env
+uvicorn app.main:app --reload --port 8000
+```

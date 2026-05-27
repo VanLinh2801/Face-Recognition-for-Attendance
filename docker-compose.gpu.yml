@@ -1,0 +1,29 @@
+services:
+  ai-service:
+    build:
+      context: .
+      dockerfile: apps/ai_service/Dockerfile.gpu
+    environment:
+      ONNX_EXECUTION_PROVIDER: CUDAExecutionProvider
+      INSIGHTFACE_CTX_ID: "0"
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
+  pipeline:
+    build:
+      context: .
+      dockerfile: apps/pipeline/Dockerfile.gpu
+    environment:
+      ONNX_EXECUTION_PROVIDER: CUDAExecutionProvider
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]

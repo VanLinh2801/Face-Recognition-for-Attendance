@@ -37,6 +37,25 @@ class AttendanceHourlyStatView(Protocol):
     alerts: int
 
 
+class AttendancePresenceDayView(Protocol):
+    person_id: UUID
+    work_date: date
+    first_event: AttendanceEventView | None
+    last_event: AttendanceEventView | None
+    first_seen_at: datetime | None
+    last_seen_at: datetime | None
+    recognition_count: int
+    status: str
+
+
+class AttendancePresenceReportView(Protocol):
+    person_id: UUID
+    present_days: int
+    late_days: int
+    absent_days: int
+    total_recognitions: int
+
+
 class AttendanceRepository(Protocol):
     def list_attendance_events(
         self,
@@ -63,3 +82,15 @@ class AttendanceRepository(Protocol):
     def get_daily_summary(self, work_date: date) -> AttendanceSummaryView: ...
 
     def get_hourly_stats(self, work_date: date) -> list[AttendanceHourlyStatView]: ...
+
+    def get_daily_presence(self, work_date: date) -> list[AttendancePresenceDayView]: ...
+
+    def get_presence_report(self, *, from_date: date, to_date: date) -> list[AttendancePresenceReportView]: ...
+
+    def get_person_presence_report(
+        self,
+        *,
+        person_id: UUID,
+        from_date: date,
+        to_date: date,
+    ) -> list[AttendancePresenceDayView]: ...

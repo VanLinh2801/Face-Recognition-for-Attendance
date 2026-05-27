@@ -8,6 +8,9 @@ class MotionProcessor(BaseProcessor):
         self.prev_frame = None
         self.threshold = threshold
 
+    def reset(self):
+        self.prev_frame = None
+
     def process(self, context: dict):
         frame = context.get('frame')
         if frame is None:

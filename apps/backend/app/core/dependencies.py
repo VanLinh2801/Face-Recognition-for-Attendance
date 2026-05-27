@@ -8,9 +8,12 @@ from fastapi import Depends, Request, WebSocket
 from sqlalchemy.orm import Session
 
 from app.application.use_cases.attendance import (
+    GetAttendanceDailyPresenceUseCase,
     GetAttendanceDailySummaryUseCase,
     GetAttendanceEventUseCase,
     GetAttendanceHourlyStatsUseCase,
+    GetAttendancePersonPresenceReportUseCase,
+    GetAttendancePresenceReportUseCase,
     ListAttendanceEventsUseCase,
     ListPersonAttendanceHistoryUseCase,
 )
@@ -373,6 +376,27 @@ def get_get_attendance_hourly_stats_use_case(
     container: Container = Depends(get_container),
 ) -> GetAttendanceHourlyStatsUseCase:
     return container.build_get_attendance_hourly_stats_use_case(session)
+
+
+def get_get_attendance_daily_presence_use_case(
+    session: Session = Depends(get_db_session),
+    container: Container = Depends(get_container),
+) -> GetAttendanceDailyPresenceUseCase:
+    return container.build_get_attendance_daily_presence_use_case(session)
+
+
+def get_get_attendance_presence_report_use_case(
+    session: Session = Depends(get_db_session),
+    container: Container = Depends(get_container),
+) -> GetAttendancePresenceReportUseCase:
+    return container.build_get_attendance_presence_report_use_case(session)
+
+
+def get_get_attendance_person_presence_report_use_case(
+    session: Session = Depends(get_db_session),
+    container: Container = Depends(get_container),
+) -> GetAttendancePersonPresenceReportUseCase:
+    return container.build_get_attendance_person_presence_report_use_case(session)
 
 
 def get_create_attendance_exception_use_case(

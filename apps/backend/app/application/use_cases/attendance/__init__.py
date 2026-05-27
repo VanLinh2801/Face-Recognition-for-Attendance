@@ -48,6 +48,43 @@ class AttendanceHourlyStatsView(Protocol):
     items: list[AttendanceHourlyStatView]
 
 
+class AttendancePresenceDayView(Protocol):
+    person_id: UUID
+    work_date: date
+    first_event: AttendanceEventView | None
+    last_event: AttendanceEventView | None
+    first_seen_at: datetime | None
+    last_seen_at: datetime | None
+    recognition_count: int
+    status: str
+
+
+class AttendancePresenceReportView(Protocol):
+    person_id: UUID
+    present_days: int
+    late_days: int
+    absent_days: int
+    total_recognitions: int
+
+
+class AttendanceDailyPresenceView(Protocol):
+    work_date: date
+    items: list[AttendancePresenceDayView]
+
+
+class AttendancePresenceReportResultView(Protocol):
+    from_date: date
+    to_date: date
+    items: list[AttendancePresenceReportView]
+
+
+class AttendancePersonPresenceReportView(Protocol):
+    person_id: UUID
+    from_date: date
+    to_date: date
+    items: list[AttendancePresenceDayView]
+
+
 @dataclass(slots=True, kw_only=True)
 class ListAttendanceEventsQuery:
     page: int = 1
@@ -131,4 +168,65 @@ class GetAttendanceHourlyStatsUseCase:
         return AttendanceHourlyStatsResult(
             work_date=work_date,
             items=self._repository.get_hourly_stats(work_date),
+        )
+
+
+@dataclass(slots=True)
+class AttendanceDailyPresenceResult:
+    work_date: date
+    items: list[AttendancePresenceDayView]
+
+
+class GetAttendanceDailyPresenceUseCase:
+    def __init__(self, repository: AttendanceRepository) -> None:
+        self._repository = repository
+
+    def execute(self, work_date: date) -> AttendanceDailyPresenceView:
+        return AttendanceDailyPresenceResult(
+            work_date=work_date,
+            items=self._repository.get_daily_presence(work_date),
+        )
+
+
+@dataclass(slots=True)
+class AttendancePresenceReportResult:
+    from_date: date
+    to_date: date
+    items: list[AttendancePresenceReportView]
+
+
+class GetAttendancePresenceReportUseCase:
+    def __init__(self, repository: AttendanceRepository) -> None:
+        self._repository = repository
+
+    def execute(self, *, from_date: date, to_date: date) -> AttendancePresenceReportResultView:
+        return AttendancePresenceReportResult(
+            from_date=from_date,
+            to_date=to_date,
+            items=self._repository.get_presence_report(from_date=from_date, to_date=to_date),
+        )
+
+
+@dataclass(slots=True)
+class AttendancePersonPresenceReportResult:
+    person_id: UUID
+    from_date: date
+    to_date: date
+    items: list[AttendancePresenceDayView]
+
+
+class GetAttendancePersonPresenceReportUseCase:
+    def __init__(self, repository: AttendanceRepository) -> None:
+        self._repository = repository
+
+    def execute(self, *, person_id: UUID, from_date: date, to_date: date) -> AttendancePersonPresenceReportView:
+        return AttendancePersonPresenceReportResult(
+            person_id=person_id,
+            from_date=from_date,
+            to_date=to_date,
+            items=self._repository.get_person_presence_report(
+                person_id=person_id,
+                from_date=from_date,
+                to_date=to_date,
+            ),
         )

@@ -11,7 +11,10 @@ const WS_URL = process.env.NEXT_PUBLIC_PIPELINE_WS_URL ?? "ws://localhost:8002/w
 const MAX_EXTRAP_MS = 150;
 const POSITION_LERP = 1;
 const SIZE_LERP = 0.75;
-const TRACK_EXPIRY_MS = 60000;
+const TRACK_EXPIRY_MS = 3000;
+const IDENTITY_EXPIRY_MS = 30000;
+const IDENTITY_STORAGE_KEY = "pipeline_bbox_identities:v1";
+const WS_HEARTBEAT_INTERVAL_MS = 15000;
 
 type Sample = {
   x: number;
@@ -39,13 +42,19 @@ type Track = {
 type Identity = {
   name: string;
   color: string;
+  expiresAtMs: number;
 };
 
+const identityCache = new Map<string, Identity>();
+let identityCacheHydrated = false;
+
 export function usePipelineBBoxStream(dims: VideoDimensions | null, enabled = true) {
+  hydrateIdentityCache();
+
   const [boxes, setBoxes] = useState<OverlayRenderBox[]>([]);
   const [status, setStatus] = useState<"connecting" | "connected" | "disconnected">("disconnected");
   const tracks = useRef<Map<string, Track>>(new Map());
-  const identities = useRef<Map<string, Identity>>(new Map());
+  const identities = useRef<Map<string, Identity>>(identityCache);
   const frame = useRef({ fw: 1920, fh: 1080 });
   const raf = useRef(0);
   const alive = useRef(true);
@@ -57,13 +66,20 @@ export function usePipelineBBoxStream(dims: VideoDimensions | null, enabled = tr
     identities.current.set(trackId, {
       name,
       color: isUnknown ? "border-red-500" : "border-emerald-400",
+      expiresAtMs: Date.now() + IDENTITY_EXPIRY_MS,
     });
+    persistIdentityCache();
   }, []);
 
   const onMsg = useCallback((ev: MessageEvent) => {
     try {
       const m = JSON.parse(ev.data as string);
       if (m.e !== "d") return;
+      if (m.status === "clear") {
+        tracks.current.clear();
+        setBoxes([]);
+        return;
+      }
       const seq = typeof m.seq === "number" ? m.seq : undefined;
       if (seq !== undefined && seq <= lastSeq.current) {
         return;
@@ -86,9 +102,7 @@ export function usePipelineBBoxStream(dims: VideoDimensions | null, enabled = tr
             captureToReceiveMs: receivedAtMs - capturedAtMs,
           }
         : undefined;
-      const seen = new Set<string>();
       for (const t of m.tr) {
-        seen.add(t.t);
         const s: Sample = {
           x: t.b[0],
           y: t.b[1],
@@ -107,17 +121,18 @@ export function usePipelineBBoxStream(dims: VideoDimensions | null, enabled = tr
         } else {
           tracks.current.set(t.t, { cur: s, prev: null, conf: t.c, lastSeen: now, latency });
         }
-      }
-      for (const k of tracks.current.keys()) {
-        if (!seen.has(k)) {
-          tracks.current.delete(k);
+        const ident = identities.current.get(t.t);
+        if (ident) {
+          ident.expiresAtMs = Date.now() + IDENTITY_EXPIRY_MS;
         }
       }
       for (const k of identities.current.keys()) {
-        if (!tracks.current.has(k)) {
+        const ident = identities.current.get(k);
+        if (ident && Date.now() > ident.expiresAtMs) {
           identities.current.delete(k);
         }
       }
+      persistIdentityCache();
       if (!latency && m.tr?.length && !reportedMissingLatency.current) {
         reportedMissingLatency.current = true;
         console.warn("[BBOX_LATENCY] Missing latency fields. Rebuild/restart the pipeline container so WS payload includes cap/det/send.");
@@ -136,7 +151,6 @@ export function usePipelineBBoxStream(dims: VideoDimensions | null, enabled = tr
       for (const [id, tr] of tracks.current) {
         if (now - tr.lastSeen > TRACK_EXPIRY_MS) {
           tracks.current.delete(id);
-          identities.current.delete(id);
           continue;
         }
         const s = tr.cur;
@@ -203,6 +217,24 @@ export function usePipelineBBoxStream(dims: VideoDimensions | null, enabled = tr
     alive.current = true;
     let ws: WebSocket | null = null;
     let timer: ReturnType<typeof setTimeout> | null = null;
+    let heartbeatTimer: ReturnType<typeof setInterval> | null = null;
+
+    const stopHeartbeat = () => {
+      if (heartbeatTimer) {
+        clearInterval(heartbeatTimer);
+        heartbeatTimer = null;
+      }
+    };
+
+    const startHeartbeat = () => {
+      stopHeartbeat();
+      heartbeatTimer = setInterval(() => {
+        if (ws?.readyState === WebSocket.OPEN) {
+          ws.send(JSON.stringify({ event_type: "heartbeat" }));
+        }
+      }, WS_HEARTBEAT_INTERVAL_MS);
+    };
+
     const connect = () => {
       if (!alive.current) return;
       setStatus("connecting");
@@ -214,6 +246,7 @@ export function usePipelineBBoxStream(dims: VideoDimensions | null, enabled = tr
           console.log("[PIPELINE_WS] Connected successfully");
           lastSeq.current = -1;
           setStatus("connected");
+          startHeartbeat();
         } else {
           ws?.close();
         }
@@ -221,6 +254,7 @@ export function usePipelineBBoxStream(dims: VideoDimensions | null, enabled = tr
       ws.onmessage = onMsg;
       ws.onclose = (ev) => {
         console.log("[PIPELINE_WS] Closed", { code: ev.code, reason: ev.reason });
+        stopHeartbeat();
         if (alive.current) {
           setStatus("disconnected");
           timer = setTimeout(connect, 2000);
@@ -235,6 +269,7 @@ export function usePipelineBBoxStream(dims: VideoDimensions | null, enabled = tr
     return () => {
       alive.current = false;
       if (timer) clearTimeout(timer);
+      stopHeartbeat();
       ws?.close();
     };
   }, [enabled, onMsg]);
@@ -253,4 +288,45 @@ export function usePipelineBBoxStream(dims: VideoDimensions | null, enabled = tr
 
 function lerp(a: number, b: number, t: number) {
   return a + (b - a) * t;
+}
+
+function hydrateIdentityCache() {
+  if (identityCacheHydrated || typeof window === "undefined") return;
+  identityCacheHydrated = true;
+
+  try {
+    const raw = window.sessionStorage.getItem(IDENTITY_STORAGE_KEY);
+    if (!raw) return;
+    const entries = JSON.parse(raw) as Array<[string, Identity]>;
+    const now = Date.now();
+    for (const [trackId, identity] of entries) {
+      if (
+        typeof trackId === "string" &&
+        typeof identity?.name === "string" &&
+        typeof identity?.color === "string" &&
+        typeof identity?.expiresAtMs === "number" &&
+        identity.expiresAtMs > now
+      ) {
+        identityCache.set(trackId, identity);
+      }
+    }
+  } catch {
+    window.sessionStorage.removeItem(IDENTITY_STORAGE_KEY);
+  }
+}
+
+function persistIdentityCache() {
+  if (typeof window === "undefined") return;
+
+  try {
+    const now = Date.now();
+    for (const [trackId, identity] of identityCache) {
+      if (now > identity.expiresAtMs) {
+        identityCache.delete(trackId);
+      }
+    }
+    window.sessionStorage.setItem(IDENTITY_STORAGE_KEY, JSON.stringify(Array.from(identityCache.entries())));
+  } catch {
+    // Ignore storage failures; realtime overlay should keep running.
+  }
 }

@@ -72,5 +72,30 @@ class BBoxBroadcaster:
         for ws in dead:
             await self.disconnect(ws)
 
+    async def broadcast_clear(self, source_id: str, reason: str = "stream_interrupted"):
+        if not self._clients:
+            return
+
+        data = json.dumps({
+            "e": "d",
+            "fw": 0,
+            "fh": 0,
+            "send": time.time() * 1000.0,
+            "tr": [],
+            "status": "clear",
+            "source": source_id,
+            "reason": reason,
+        })
+
+        dead = []
+        async with self._lock:
+            for ws in self._clients:
+                try:
+                    await asyncio.wait_for(ws.send_text(data), timeout=0.05)
+                except Exception:
+                    dead.append(ws)
+        for ws in dead:
+            await self.disconnect(ws)
+
 
 bbox_broadcaster = BBoxBroadcaster()

@@ -9,8 +9,11 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.application.use_cases.attendance import (
     GetAttendanceDailySummaryUseCase,
+    GetAttendanceDailyPresenceUseCase,
     GetAttendanceEventUseCase,
     GetAttendanceHourlyStatsUseCase,
+    GetAttendancePersonPresenceReportUseCase,
+    GetAttendancePresenceReportUseCase,
     ListAttendanceEventsUseCase,
     ListPersonAttendanceHistoryUseCase,
 )
@@ -232,6 +235,18 @@ class Container:
 
     def build_get_attendance_hourly_stats_use_case(self, session: Session) -> GetAttendanceHourlyStatsUseCase:
         return GetAttendanceHourlyStatsUseCase(SqlAlchemyAttendanceRepository(session))
+
+    def build_get_attendance_daily_presence_use_case(self, session: Session) -> GetAttendanceDailyPresenceUseCase:
+        return GetAttendanceDailyPresenceUseCase(SqlAlchemyAttendanceRepository(session))
+
+    def build_get_attendance_presence_report_use_case(self, session: Session) -> GetAttendancePresenceReportUseCase:
+        return GetAttendancePresenceReportUseCase(SqlAlchemyAttendanceRepository(session))
+
+    def build_get_attendance_person_presence_report_use_case(
+        self,
+        session: Session,
+    ) -> GetAttendancePersonPresenceReportUseCase:
+        return GetAttendancePersonPresenceReportUseCase(SqlAlchemyAttendanceRepository(session))
 
     def build_create_attendance_exception_use_case(self, session: Session) -> CreateAttendanceExceptionUseCase:
         return CreateAttendanceExceptionUseCase(SqlAlchemyAttendanceExceptionRepository(session))

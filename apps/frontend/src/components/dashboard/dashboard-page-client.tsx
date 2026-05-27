@@ -6,7 +6,6 @@ import { Activity, AlertTriangle, ShieldAlert, Users } from "lucide-react";
 import { ReviewStatusBadge, SeverityBadge } from "@/components/data/status-badge";
 import { ListTableAccent } from "@/components/data/list-table-accent";
 import { CameraView } from "@/components/dashboard/camera-view";
-import { DashboardCharts } from "@/components/dashboard/dashboard-charts";
 import { LatestEvents } from "@/components/dashboard/latest-events";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -23,7 +22,6 @@ import {
 } from "@/lib/dashboard-data";
 import type {
   AttendanceEvent,
-  AttendanceHourlyStatsResponse,
   DashboardHealthResponse,
   DashboardLatestEventItem,
   DailySummary,
@@ -42,7 +40,6 @@ const LATEST_EVENTS_PAGE_SIZE = 20;
 export function DashboardPageClient() {
   const router = useRouter();
   const [summary, setSummary] = useState<DailySummary | null>(null);
-  const [hourlyStats, setHourlyStats] = useState<AttendanceHourlyStatsResponse["items"]>([]);
   const [attendance, setAttendance] = useState<AttendanceEvent[]>([]);
   const [unknown, setUnknown] = useState<UnknownEvent[]>([]);
   const [spoof, setSpoof] = useState<SpoofAlertEvent[]>([]);
@@ -96,7 +93,6 @@ export function DashboardPageClient() {
 
     const [
       summaryResult,
-      hourlyStatsResult,
       attendanceResult,
       unknownResult,
       spoofResult,
@@ -104,7 +100,6 @@ export function DashboardPageClient() {
       latestEventsResult,
     ] = await Promise.allSettled([
       apiFetch<DailySummary>(`/attendance/summary/daily?work_date=${workDate}`, { withAuth: true }),
-      apiFetch<AttendanceHourlyStatsResponse>(`/attendance/hourly-stats?work_date=${workDate}`, { withAuth: true }),
       apiFetch<PageResult<AttendanceEvent>>(`/attendance/events?${attendanceParams.toString()}`, { withAuth: true }),
       apiFetch<PageResult<UnknownEvent>>(`/unknown-events?${unknownParams.toString()}`, { withAuth: true }),
       apiFetch<PageResult<SpoofAlertEvent>>(`/spoof-alert-events?${spoofParams.toString()}`, { withAuth: true }),
@@ -113,7 +108,6 @@ export function DashboardPageClient() {
     ]);
 
     if (summaryResult.status === "fulfilled") setSummary(summaryResult.value);
-    if (hourlyStatsResult.status === "fulfilled") setHourlyStats(hourlyStatsResult.value.items);
     if (attendanceResult.status === "fulfilled") setAttendance(attendanceResult.value.items);
     if (unknownResult.status === "fulfilled") setUnknown(unknownResult.value.items);
     if (spoofResult.status === "fulfilled") setSpoof(spoofResult.value.items);
@@ -134,7 +128,6 @@ export function DashboardPageClient() {
 
     const criticalResults = [
       summaryResult,
-      hourlyStatsResult,
       attendanceResult,
       unknownResult,
       spoofResult,
@@ -230,8 +223,6 @@ export function DashboardPageClient() {
                 );
               })}
         </section>
-
-        <DashboardCharts data={hourlyStats} />
 
         <section className="grid gap-4 xl:grid-cols-3">
           <Card className="list-table-corner-accent xl:col-span-2">

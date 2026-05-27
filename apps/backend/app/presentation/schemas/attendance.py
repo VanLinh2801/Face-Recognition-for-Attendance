@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import date, datetime
+from typing import Literal
 from uuid import UUID
 
 from pydantic import BaseModel
@@ -49,3 +50,43 @@ class AttendanceHourlyStatItemResponse(BaseModel):
 class AttendanceHourlyStatsResponse(BaseModel):
     work_date: date
     items: list[AttendanceHourlyStatItemResponse]
+
+
+AttendancePresenceStatus = Literal["present", "late", "absent"]
+
+
+class AttendancePresenceDayItemResponse(BaseModel):
+    person_id: UUID
+    work_date: date
+    first_event: AttendanceEventItemResponse | None
+    last_event: AttendanceEventItemResponse | None
+    first_seen_at: datetime | None
+    last_seen_at: datetime | None
+    recognition_count: int
+    status: AttendancePresenceStatus
+
+
+class AttendanceDailyPresenceResponse(BaseModel):
+    work_date: date
+    items: list[AttendancePresenceDayItemResponse]
+
+
+class AttendancePresenceReportItemResponse(BaseModel):
+    person_id: UUID
+    present_days: int
+    late_days: int
+    absent_days: int
+    total_recognitions: int
+
+
+class AttendancePresenceReportResponse(BaseModel):
+    from_date: date
+    to_date: date
+    items: list[AttendancePresenceReportItemResponse]
+
+
+class AttendancePersonPresenceReportResponse(BaseModel):
+    person_id: UUID
+    from_date: date
+    to_date: date
+    items: list[AttendancePresenceDayItemResponse]

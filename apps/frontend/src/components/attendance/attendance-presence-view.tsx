@@ -10,6 +10,7 @@ import {
   ChevronsRight,
   Clock,
   Eye,
+  FileSpreadsheet,
   FileText,
   ImageIcon,
   Loader2,
@@ -21,6 +22,7 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import * as XLSX from "xlsx";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -31,14 +33,21 @@ import { DialogPortal } from "@/components/ui/dialog-portal";
 import { ApiError, apiFetch } from "@/lib/api-client";
 import { getAccessToken } from "@/lib/auth-client";
 import {
-  buildAttendanceApiRange,
   getAttendanceBoundaryValues,
   getDefaultAttendanceRange,
   normalizeAttendanceDate,
   normalizeAttendanceRange,
 } from "@/lib/filter-policy";
 import { getTranslatedBackendError } from "@/lib/translated-backend-error";
-import type { AttendanceEvent, Department, FilterPolicy, PageResult, Person } from "@/lib/types";
+import type {
+  AttendanceDailyPresenceResponse,
+  AttendancePersonPresenceReportResponse,
+  AttendancePresenceDay,
+  AttendancePresenceReportResponse,
+  Department,
+  FilterPolicy,
+  Person,
+} from "@/lib/types";
 import { dialogOverlayClass, dialogPanelClass, useDialogTransition } from "@/lib/use-dialog-transition";
 import { useOutsideClick } from "@/lib/use-outside-click";
 
@@ -57,8 +66,8 @@ type PresenceReportRow = {
 };
 type PresenceRow = {
   person: PersonWithDepartment;
-  first_event: AttendanceEvent | null;
-  last_event: AttendanceEvent | null;
+  first_event: AttendancePresenceDay["first_event"];
+  last_event: AttendancePresenceDay["last_event"];
   first_seen_at: string | null;
   last_seen_at: string | null;
   recognition_count: number;
@@ -90,7 +99,7 @@ export function AttendancePresenceView({
   const [statusFilter, setStatusFilter] = useState<PresenceStatusFilter>("all");
   const [personSearch, setPersonSearch] = useState("");
   const [workDate, setWorkDate] = useState(defaultRange.workDate);
-  const [events, setEvents] = useState<AttendanceEvent[]>([]);
+  const [presenceDays, setPresenceDays] = useState<AttendancePresenceDay[]>([]);
   const [eventsLoading, setEventsLoading] = useState(false);
   const [eventsError, setEventsError] = useState("");
   const [page, setPage] = useState(1);
@@ -117,27 +126,26 @@ export function AttendancePresenceView({
   useEffect(() => {
     let mounted = true;
 
-    async function loadEvents() {
+    async function loadPresence() {
       setEventsLoading(true);
       setEventsError("");
       try {
-        const apiRange = buildAttendanceApiRange(filterPolicy, { fromDate: workDate, toDate: workDate });
-        if (!apiRange) return;
-        const response = await apiFetch<PageResult<AttendanceEvent>>(
-          `/attendance/events?page=1&page_size=100&from_at=${encodeURIComponent(apiRange.fromAt)}&to_at=${encodeURIComponent(apiRange.toAt)}`,
+        const response = await apiFetch<AttendanceDailyPresenceResponse>(
+          `/attendance/presence/daily?work_date=${encodeURIComponent(workDate)}`,
           { withAuth: true },
         );
         if (!mounted) return;
-        setEvents(response.items.filter((event) => event.is_valid));
+        setPresenceDays(response.items);
       } catch (err) {
         if (!mounted) return;
+        setPresenceDays([]);
         setEventsError(err instanceof ApiError ? getTranslatedBackendError(t, err, "attendance") : t("errors.system.requestFailed"));
       } finally {
         if (mounted) setEventsLoading(false);
       }
     }
 
-    void loadEvents();
+    void loadPresence();
     return () => {
       mounted = false;
     };
@@ -161,28 +169,16 @@ export function AttendancePresenceView({
 
   const presenceRows: PresenceRow[] = scopedPersons
     .map((person) => {
-      const personEvents = events
-        .filter((event) => event.person_id === person.id && event.recognized_at.slice(0, 10) === workDate)
-        .sort((a, b) => new Date(a.recognized_at).getTime() - new Date(b.recognized_at).getTime());
-      const firstEvent = personEvents[0] ?? null;
-      const lastEvent = personEvents.at(-1) ?? null;
-      const lateThreshold = new Date(
-        `${workDate}T${String(LATE_AFTER_HOUR).padStart(2, "0")}:${String(LATE_AFTER_MINUTE).padStart(2, "0")}:00Z`,
-      );
-      const status: PresenceStatus = !firstEvent
-        ? "absent"
-        : new Date(firstEvent.recognized_at).getTime() > lateThreshold.getTime()
-          ? "late"
-          : "present";
+      const presence = presenceDays.find((item) => item.person_id === person.id);
 
       return {
         person,
-        first_event: firstEvent,
-        last_event: lastEvent,
-        first_seen_at: firstEvent?.recognized_at ?? null,
-        last_seen_at: lastEvent?.recognized_at ?? null,
-        recognition_count: personEvents.length,
-        status,
+        first_event: presence?.first_event ?? null,
+        last_event: presence?.last_event ?? null,
+        first_seen_at: presence?.first_seen_at ?? null,
+        last_seen_at: presence?.last_seen_at ?? null,
+        recognition_count: presence?.recognition_count ?? 0,
+        status: presence?.status ?? "absent",
       };
     })
     .filter((row) => statusFilter === "all" || row.status === statusFilter);
@@ -236,16 +232,14 @@ export function AttendancePresenceView({
     setReportRows(null);
 
     try {
-      const apiRange = buildAttendanceApiRange(filterPolicy, normalizedReportRange);
-      if (!apiRange) return;
-      const response = await apiFetch<PageResult<AttendanceEvent>>(
-        `/attendance/events?page=1&page_size=100&from_at=${encodeURIComponent(apiRange.fromAt)}&to_at=${encodeURIComponent(apiRange.toAt)}`,
+      const response = await apiFetch<AttendancePresenceReportResponse>(
+        `/attendance/presence/report?from_date=${encodeURIComponent(normalizedReportRange.fromDate)}&to_date=${encodeURIComponent(normalizedReportRange.toDate)}`,
         { withAuth: true },
       );
-      setReportRows(buildPresenceReport(reportScopedPersons, response.items, apiRange.fromDate, apiRange.toDate));
+      setReportRows(buildPresenceReport(reportScopedPersons, response.items));
     } catch (err) {
       setReportError(err instanceof ApiError ? getTranslatedBackendError(t, err, "attendance") : t("errors.system.requestFailed"));
-      setReportRows(buildPresenceReport(reportScopedPersons, [], normalizedReportRange.fromDate, normalizedReportRange.toDate));
+      setReportRows(null);
     } finally {
       setReportLoading(false);
     }
@@ -316,6 +310,33 @@ export function AttendancePresenceView({
     printWindow.document.close();
     printWindow.focus();
     printWindow.print();
+  }
+
+  function handleExportReportExcel() {
+    if (!reportRows || reportRows.length === 0) return;
+    const selectedDepartment = departments.find((department) => department.id === reportDepartmentId);
+    const departmentLabel = selectedDepartment ? `${selectedDepartment.code} - ${selectedDepartment.name}` : t("attendance.filters.allDepartments");
+
+    exportPresenceReportToExcel({
+      rows: reportRows,
+      filename: `report-cham-cong-${reportFromDate}_${reportToDate}.xlsx`,
+      metadata: [
+        [t("attendance.report.printTitle")],
+        [t("attendance.report.printRange"), `${reportFromDate} - ${reportToDate}`],
+        [t("attendance.report.printDepartment"), departmentLabel],
+        [t("attendance.report.printHeadcount"), reportRows.length],
+      ],
+      headers: [
+        t("attendance.report.index"),
+        t("attendance.report.person"),
+        t("attendance.report.departmentColumn"),
+        t("attendance.report.presentDays"),
+        t("attendance.report.lateDays"),
+        t("attendance.report.absentDays"),
+        t("attendance.report.recognitions"),
+      ],
+      notAssignedLabel: t("common.notAssigned"),
+    });
   }
 
   return (
@@ -575,10 +596,16 @@ export function AttendancePresenceView({
                 <ListTableAccent />
                 <div className="flex flex-col gap-3 border-b border-[var(--border)] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
                   <div className="font-medium text-[var(--foreground)]">{t("attendance.report.resultTitle")}</div>
-                  <Button variant="outline" size="sm" onClick={handlePrintReport} disabled={!reportRows || reportRows.length === 0}>
-                    <Printer className="h-4 w-4" />
-                    {t("attendance.report.print")}
-                  </Button>
+                  <div className="flex flex-wrap gap-2">
+                    <Button variant="outline" size="sm" onClick={handleExportReportExcel} disabled={!reportRows || reportRows.length === 0}>
+                      <FileSpreadsheet className="h-4 w-4" />
+                      {t("attendance.report.exportExcel")}
+                    </Button>
+                    <Button variant="outline" size="sm" onClick={handlePrintReport} disabled={!reportRows || reportRows.length === 0}>
+                      <Printer className="h-4 w-4" />
+                      {t("attendance.report.print")}
+                    </Button>
+                  </div>
                 </div>
                 <div className="overflow-x-auto px-5 pb-5 pt-2">
                   {reportRows && reportRows.length > 0 ? (
@@ -680,13 +707,14 @@ function EmployeeAttendanceReportDialog({
     setRows(null);
 
     try {
-      const apiRange = buildAttendanceApiRange(filterPolicy, normalizedRange);
-      if (!apiRange) return;
-      const events = await fetchAllPersonAttendanceEvents(person.id, apiRange.fromAt, apiRange.toAt);
-      setRows(buildEmployeePresenceReport(events, apiRange.fromDate, apiRange.toDate));
+      const response = await apiFetch<AttendancePersonPresenceReportResponse>(
+        `/attendance/persons/${person.id}/presence-report?from_date=${encodeURIComponent(normalizedRange.fromDate)}&to_date=${encodeURIComponent(normalizedRange.toDate)}`,
+        { withAuth: true },
+      );
+      setRows(buildEmployeePresenceReport(response.items));
     } catch (err) {
       setError(err instanceof ApiError ? getTranslatedBackendError(t, err, "attendance") : t("errors.system.requestFailed"));
-      setRows(buildEmployeePresenceReport([], normalizedRange.fromDate, normalizedRange.toDate));
+      setRows([]);
     } finally {
       setLoading(false);
     }
@@ -754,6 +782,34 @@ function EmployeeAttendanceReportDialog({
     printWindow.document.close();
     printWindow.focus();
     printWindow.print();
+  }
+
+  function handleExportExcel() {
+    if (!rows || rows.length === 0) return;
+
+    exportEmployeePresenceReportToExcel({
+      rows,
+      filename: `report-cham-cong-${sanitizeFilenamePart(person.employee_code)}-${fromDate}_${toDate}.xlsx`,
+      metadata: [
+        [t("attendance.employeeReport.printTitle")],
+        [t("attendance.employeeReport.employee"), person.full_name],
+        [t("attendance.employeeReport.employeeCode"), person.employee_code],
+        [t("attendance.employeeReport.department"), person.department_name || t("common.notAssigned")],
+        [t("attendance.employeeReport.printRange"), `${fromDate} - ${toDate}`],
+      ],
+      headers: [
+        t("attendance.employeeReport.index"),
+        t("attendance.employeeReport.date"),
+        t("attendance.employeeReport.status"),
+        t("attendance.employeeReport.firstSeen"),
+        t("attendance.employeeReport.lastSeen"),
+        t("attendance.employeeReport.recognitionCount"),
+      ],
+      getStatusLabel: (status) => t(`attendance.status.${status}`),
+      formatDate: (date) => formatDateLocalized(date, locale),
+      formatTime: (dateTime) => formatTimeLocalized(dateTime, locale),
+      emptyLabel: t("attendance.table.na"),
+    });
   }
 
   return (
@@ -827,10 +883,16 @@ function EmployeeAttendanceReportDialog({
             <ListTableAccent />
             <div className="flex flex-col gap-3 border-b border-[var(--border)] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="font-medium text-[var(--foreground)]">{t("attendance.employeeReport.resultTitle")}</div>
-              <Button variant="outline" size="sm" onClick={handlePrint} disabled={!rows || rows.length === 0}>
-                <Printer className="h-4 w-4" />
-                {t("attendance.employeeReport.print")}
-              </Button>
+              <div className="flex flex-wrap gap-2">
+                <Button variant="outline" size="sm" onClick={handleExportExcel} disabled={!rows || rows.length === 0}>
+                  <FileSpreadsheet className="h-4 w-4" />
+                  {t("attendance.employeeReport.exportExcel")}
+                </Button>
+                <Button variant="outline" size="sm" onClick={handlePrint} disabled={!rows || rows.length === 0}>
+                  <Printer className="h-4 w-4" />
+                  {t("attendance.employeeReport.print")}
+                </Button>
+              </div>
             </div>
             <div className="overflow-x-auto px-5 pb-5 pt-2">
               {rows && rows.length > 0 ? (
@@ -959,7 +1021,7 @@ function SnapshotPanel({
   event,
 }: {
   title: string;
-  event: AttendanceEvent | null;
+  event: AttendancePresenceDay["first_event"];
 }) {
   const t = useTranslations();
   const locale = useLocale();
@@ -1111,93 +1173,108 @@ function DetailItem({ label, value, tone = "default" }: { label: string; value: 
   );
 }
 
+function exportPresenceReportToExcel({
+  rows,
+  filename,
+  metadata,
+  headers,
+  notAssignedLabel,
+}: {
+  rows: PresenceReportRow[];
+  filename: string;
+  metadata: Array<Array<string | number>>;
+  headers: string[];
+  notAssignedLabel: string;
+}) {
+  const data = [
+    ...metadata,
+    [],
+    headers,
+    ...rows.map((row, index) => [
+      index + 1,
+      row.person.full_name,
+      row.person.department_name || notAssignedLabel,
+      row.present_days,
+      row.late_days,
+      row.absent_days,
+      row.total_recognitions,
+    ]),
+  ];
+  const worksheet = XLSX.utils.aoa_to_sheet(data);
+  worksheet["!cols"] = [{ wch: 8 }, { wch: 28 }, { wch: 24 }, { wch: 12 }, { wch: 12 }, { wch: 12 }, { wch: 14 }];
+  writeWorkbook(filename, "Tong hop", worksheet);
+}
+
+function exportEmployeePresenceReportToExcel({
+  rows,
+  filename,
+  metadata,
+  headers,
+  getStatusLabel,
+  formatDate,
+  formatTime,
+  emptyLabel,
+}: {
+  rows: EmployeePresenceReportRow[];
+  filename: string;
+  metadata: Array<Array<string | number>>;
+  headers: string[];
+  getStatusLabel: (status: PresenceStatus) => string;
+  formatDate: (date: string) => string;
+  formatTime: (dateTime: string) => string;
+  emptyLabel: string;
+}) {
+  const data = [
+    ...metadata,
+    [],
+    headers,
+    ...rows.map((row, index) => [
+      index + 1,
+      formatDate(row.date),
+      getStatusLabel(row.status),
+      row.first_seen_at ? formatTime(row.first_seen_at) : emptyLabel,
+      row.last_seen_at ? formatTime(row.last_seen_at) : emptyLabel,
+      row.recognition_count,
+    ]),
+  ];
+  const worksheet = XLSX.utils.aoa_to_sheet(data);
+  worksheet["!cols"] = [{ wch: 8 }, { wch: 14 }, { wch: 16 }, { wch: 20 }, { wch: 20 }, { wch: 16 }];
+  writeWorkbook(filename, "Nhan vien", worksheet);
+}
+
+function writeWorkbook(filename: string, sheetName: string, worksheet: XLSX.WorkSheet) {
+  const workbook = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(workbook, worksheet, sheetName);
+  XLSX.writeFile(workbook, filename);
+}
+
 function buildPresenceReport(
   persons: PersonWithDepartment[],
-  events: AttendanceEvent[],
-  fromDate: string,
-  toDate: string,
+  rows: AttendancePresenceReportResponse["items"],
 ): PresenceReportRow[] {
-  const reportDates = getDateRange(fromDate, toDate);
+  const rowsByPersonId = new Map(rows.map((row) => [row.person_id, row]));
 
   return persons.map((person) => {
-    const dailyStatuses = reportDates.map((date) => {
-      const personEvents = events
-        .filter((event) => event.person_id === person.id && event.recognized_at.slice(0, 10) === date)
-        .sort((a, b) => new Date(a.recognized_at).getTime() - new Date(b.recognized_at).getTime());
-
-      if (personEvents.length === 0) {
-        return { status: "absent" as PresenceStatus, recognition_count: 0 };
-      }
-
-      const lateThreshold = new Date(
-        `${date}T${String(LATE_AFTER_HOUR).padStart(2, "0")}:${String(LATE_AFTER_MINUTE).padStart(2, "0")}:00Z`,
-      );
-      const status = new Date(personEvents[0].recognized_at).getTime() > lateThreshold.getTime() ? "late" : "present";
-
-      return { status: status as PresenceStatus, recognition_count: personEvents.length };
-    });
+    const row = rowsByPersonId.get(person.id);
 
     return {
       person,
-      present_days: dailyStatuses.filter((day) => day.status === "present" || day.status === "late").length,
-      late_days: dailyStatuses.filter((day) => day.status === "late").length,
-      absent_days: dailyStatuses.filter((day) => day.status === "absent").length,
-      total_recognitions: dailyStatuses.reduce((sum, day) => sum + day.recognition_count, 0),
+      present_days: row?.present_days ?? 0,
+      late_days: row?.late_days ?? 0,
+      absent_days: row?.absent_days ?? 0,
+      total_recognitions: row?.total_recognitions ?? 0,
     };
   });
 }
 
-function buildEmployeePresenceReport(events: AttendanceEvent[], fromDate: string, toDate: string): EmployeePresenceReportRow[] {
-  return getDateRange(fromDate, toDate).map((date) => {
-    const personEvents = events
-      .filter((event) => event.recognized_at.slice(0, 10) === date)
-      .sort((a, b) => new Date(a.recognized_at).getTime() - new Date(b.recognized_at).getTime());
-
-    if (personEvents.length === 0) {
-      return {
-        date,
-        first_seen_at: null,
-        last_seen_at: null,
-        recognition_count: 0,
-        status: "absent",
-      };
-    }
-
-    const firstEvent = personEvents[0];
-    const lastEvent = personEvents.at(-1) ?? null;
-    const lateThreshold = new Date(
-      `${date}T${String(LATE_AFTER_HOUR).padStart(2, "0")}:${String(LATE_AFTER_MINUTE).padStart(2, "0")}:00Z`,
-    );
-
-    return {
-      date,
-      first_seen_at: firstEvent.recognized_at,
-      last_seen_at: lastEvent?.recognized_at ?? null,
-      recognition_count: personEvents.length,
-      status: new Date(firstEvent.recognized_at).getTime() > lateThreshold.getTime() ? "late" : "present",
-    };
-  });
-}
-
-async function fetchAllPersonAttendanceEvents(personId: string, fromAt: string, toAt: string) {
-  const pageSize = 100;
-  let page = 1;
-  let total = 0;
-  let fetchedCount = 0;
-  const items: AttendanceEvent[] = [];
-
-  do {
-    const response = await apiFetch<PageResult<AttendanceEvent>>(
-      `/attendance/persons/${personId}/history?page=${page}&page_size=${pageSize}&from_at=${encodeURIComponent(fromAt)}&to_at=${encodeURIComponent(toAt)}`,
-      { withAuth: true },
-    );
-    items.push(...response.items.filter((event) => event.is_valid));
-    total = response.total;
-    fetchedCount += response.items.length;
-    page += 1;
-  } while (fetchedCount < total);
-
-  return items;
+function buildEmployeePresenceReport(rows: AttendancePresenceDay[]): EmployeePresenceReportRow[] {
+  return rows.map((row) => ({
+    date: row.work_date,
+    first_seen_at: row.first_seen_at,
+    last_seen_at: row.last_seen_at,
+    recognition_count: row.recognition_count,
+    status: row.status,
+  }));
 }
 
 function getVisiblePageNumbers(currentPage: number, totalPages: number) {
@@ -1220,19 +1297,6 @@ function getVisiblePageNumbers(currentPage: number, totalPages: number) {
   return Array.from({ length: endPage - startPage + 1 }, (_, index) => startPage + index);
 }
 
-function getDateRange(fromDate: string, toDate: string) {
-  const dates: string[] = [];
-  const cursor = new Date(`${fromDate}T00:00:00Z`);
-  const end = new Date(`${toDate}T00:00:00Z`);
-
-  while (cursor.getTime() <= end.getTime()) {
-    dates.push(cursor.toISOString().slice(0, 10));
-    cursor.setUTCDate(cursor.getUTCDate() + 1);
-  }
-
-  return dates;
-}
-
 function getDepartmentScopeIds(departmentId: string, departments: Department[]) {
   if (departmentId === "all") return null;
 
@@ -1250,6 +1314,10 @@ function getDepartmentScopeIds(departmentId: string, departments: Department[]) 
 
 function escapeHtml(value: string) {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#039;");
+}
+
+function sanitizeFilenamePart(value: string) {
+  return value.trim().replace(/[^a-zA-Z0-9_-]+/g, "-").replace(/^-+|-+$/g, "") || "nhan-vien";
 }
 
 function DatePicker({
