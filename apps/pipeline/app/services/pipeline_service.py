@@ -104,8 +104,6 @@ class PipelineService:
         )
         detections = context.get('detections', [])
         if not detections:
-            if getattr(self.face_tracker, "backend", "centroid") == "botsort":
-                context = self.face_tracker.process(context)
             if has_active_tracks or incomplete_tracks_exist:
                 await self._broadcast_clear(source_id, "no_detections")
             self._no_face_streak += 1
