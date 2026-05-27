@@ -3,6 +3,8 @@ from __future__ import annotations
 import sys
 import types
 
+import numpy as np
+
 
 pydantic_settings_mod = types.ModuleType("pydantic_settings")
 
@@ -91,7 +93,7 @@ def test_tracker_prune_expired_clears_tracks_without_detections(monkeypatch) -> 
     assert tracker.tracks == {}
 
 
-def test_tracker_drops_no_pass_track_after_reject_timeout(monkeypatch) -> None:
+def test_tracker_keeps_no_pass_track_after_quality_rejections(monkeypatch) -> None:
     now = 3000.0
     monkeypatch.setattr("app.processors.face_tracker.time.time", lambda: now)
 
@@ -111,4 +113,32 @@ def test_tracker_drops_no_pass_track_after_reject_timeout(monkeypatch) -> None:
     now = 3001.1
     tracker.sync_filter_rejected({track_id: 2})
 
-    assert track_id not in tracker.tracks
+    assert track_id in tracker.tracks
+
+
+def test_tracker_can_use_botsort_association_without_changing_emit_contract() -> None:
+    class MockBotSort:
+        def update(self, dets, frame):
+            return np.array([[10, 10, 120, 120, 7, 0.95, 0, 0]], dtype=np.float32)
+
+    tracker = FaceTracker()
+    tracker.backend = "botsort"
+    tracker._botsort = MockBotSort()
+    tracker._botsort_available = True
+    tracker.max_initial = 5
+    detection = {
+        "bbox": [10.0, 10.0, 120.0, 120.0],
+        "score": 0.95,
+        "kpss": [[40, 45], [90, 45], [65, 70], [45, 100], [85, 100]],
+    }
+    frame = np.zeros((200, 200, 3), dtype=np.uint8)
+
+    first_context = tracker.process({"detections": [detection], "frame": frame})
+    first_face = first_context["faces_to_emit"][0]
+    tracker.sync_filter_passed({first_face["track_id"]: 1})
+
+    second_context = tracker.process({"detections": [detection], "frame": frame})
+    second_face = second_context["faces_to_emit"][0]
+
+    assert second_face["track_id"] == first_face["track_id"]
+    assert second_face["type"] == "INITIAL"

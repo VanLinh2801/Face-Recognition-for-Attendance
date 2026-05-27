@@ -22,6 +22,10 @@ WORKDIR /app
 COPY apps/pipeline/requirements-gpu.txt ./requirements-gpu.txt
 RUN pip install --no-cache-dir -r requirements-gpu.txt
 
+# Optional tracking backend packages, including BoxMOT/BoT-SORT.
+COPY apps/pipeline/requirements-tracking.txt ./requirements-tracking.txt
+RUN pip install --no-cache-dir -r requirements-tracking.txt
+
 # Keep CPU requirements file available for reference/fallback.
 COPY apps/pipeline/requirements-cpu.txt ./requirements-cpu.txt
 

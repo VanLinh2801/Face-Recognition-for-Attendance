@@ -295,13 +295,11 @@ export default function PersonDetailPage() {
             <CardHeader><CardTitle>{t("persons.detail.attendanceHistory")}</CardTitle></CardHeader>
             <CardContent>
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[640px] text-left text-sm">
+                <table className="w-full min-w-[520px] text-left text-sm">
                   <thead className="text-xs uppercase text-slate-500">
                     <tr className="border-b border-slate-200">
                       <th className="py-3">{t("persons.detail.time")}</th>
                       <th>{t("persons.detail.direction")}</th>
-                      <th>{t("persons.detail.match")}</th>
-                      <th>{t("persons.detail.spoof")}</th>
                       <th>{t("persons.detail.validity")}</th>
                     </tr>
                   </thead>
@@ -310,8 +308,6 @@ export default function PersonDetailPage() {
                       <tr key={event.id} className="border-b border-slate-100">
                         <td className="py-3 font-mono text-xs">{formatDateTimeLocalized(event.recognized_at, locale)}</td>
                         <td><DirectionBadge direction={event.event_direction} /></td>
-                        <td>{formatPercent(event.match_score)}</td>
-                        <td>{formatPercent(event.spoof_score)}</td>
                         <td><Badge variant={event.is_valid ? "success" : "danger"}>{event.is_valid ? t("persons.detail.valid") : t("persons.detail.invalid")}</Badge></td>
                       </tr>
                     ))}
@@ -463,11 +459,6 @@ function formatDateTimeLocalized(value: string, locale: string) {
     dateStyle: "short",
     timeStyle: "short",
   }).format(new Date(value));
-}
-
-function formatPercent(value: number | null | undefined) {
-  if (value == null) return "N/A";
-  return `${Math.round(value * 100)}%`;
 }
 
 function getDuplicatePersonField(error: unknown) {

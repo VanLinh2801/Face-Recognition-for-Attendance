@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { AlertTriangle, CheckCircle2, Fingerprint, ShieldAlert } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import type { DashboardLatestEventFilter, DashboardLatestEventItem } from "@/lib/types";
-import { formatTime, percent } from "@/lib/utils";
+import { formatTime } from "@/lib/utils";
 
 function eventMeta(eventType: DashboardLatestEventItem["eventType"]) {
   if (eventType === "spoof_alert.detected") return { label: "Spoof alert", icon: ShieldAlert, variant: "danger" as const };
@@ -92,7 +92,7 @@ export function LatestEvents({
                   </div>
                   <div className="mt-2 truncate text-sm font-medium text-[var(--foreground)]">{event.subject}</div>
                   <div className="mt-1 text-xs text-[var(--foreground-muted)]">
-                    {event.channel} · score {percent(event.score)}
+                    {event.channel}
                   </div>
                 </div>
               </div>

@@ -84,3 +84,36 @@ CAMERA_SOURCES=rtsp://localhost:8554/mystream
 ```bash
 python scripts/collect_debug_images.py
 ```
+
+## Optional BoT-SORT Tracker
+
+Default tracking remains the lightweight in-repo centroid tracker:
+
+```env
+FACE_TRACKER_BACKEND=centroid
+```
+
+To try BoT-SORT locally:
+
+```bash
+pip install -r requirements-tracking.txt
+```
+
+Then set:
+
+```env
+FACE_TRACKER_BACKEND=botsort
+BOTSORT_WITH_REID=false
+```
+
+If `boxmot` is not installed or BoT-SORT fails to initialize, the pipeline logs a warning and falls back to the centroid tracker.
+
+For GPU ReID:
+
+```env
+FACE_TRACKER_BACKEND=botsort
+BOTSORT_WITH_REID=true
+BOTSORT_REID_WEIGHTS=osnet_x0_25_msmt17.pt
+BOTSORT_DEVICE=cuda:0
+BOTSORT_HALF=true
+```

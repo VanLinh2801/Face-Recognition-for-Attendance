@@ -93,7 +93,6 @@ export function NotificationCenter() {
                       <div className="mt-1 truncate text-sm text-[var(--foreground-soft)]">{getNotificationMessage(item, t)}</div>
                       <div className="mt-2 flex items-center gap-2 text-xs text-[var(--foreground-soft)]">
                         {item.severity ? <span>{formatSeverity(item.severity, t)}</span> : null}
-                        {item.score != null ? <span>{formatPercent(item.score, t("common.unknown"))}</span> : null}
                       </div>
                     </div>
                   </div>
@@ -268,10 +267,6 @@ function buildToastDescription(item: NotificationItem, t: ReturnType<typeof useT
     parts.push(formatSeverity(item.severity, t));
   }
 
-  if (item.score != null) {
-    parts.push(formatPercent(item.score, t("common.unknown")));
-  }
-
   parts.push(formatNotificationDateTime(item.occurredAt, locale));
 
   return parts.filter(Boolean).join(" · ");
@@ -282,11 +277,6 @@ function formatSeverity(value: string, t: ReturnType<typeof useTranslations>) {
     return t(`common.status.${value}`);
   }
   return value;
-}
-
-function formatPercent(value: number | null | undefined, emptyLabel: string) {
-  if (value == null) return emptyLabel;
-  return `${Math.round(value * 100)}%`;
 }
 
 function formatNotificationDateTime(value: string, locale: string) {

@@ -39,6 +39,17 @@ class Settings(BaseSettings):
     FACE_TRACKER_COOLDOWN: int = 300  # 5 phút (300 giây)
     FACE_TRACKER_MAX_AGE: float = 60.0 # Giây trước khi quên 1 track (mất dấu)
     FACE_TRACKER_NO_PASS_MAX_AGE: float = 5.0 # Giây trước khi quên track chưa từng pass quality
+    FACE_TRACKER_BACKEND: str = "centroid" # centroid | botsort
+    FACE_TRACKER_FRAME_RATE: int = 30
+    BOTSORT_WITH_REID: bool = False
+    BOTSORT_REID_WEIGHTS: str = "osnet_x0_25_msmt17.pt"
+    BOTSORT_DEVICE: str = "cpu"
+    BOTSORT_HALF: bool = False
+    BOTSORT_TRACK_BUFFER: int = 30
+    BOTSORT_MATCH_THRESH: float = 0.8
+    BOTSORT_PROXIMITY_THRESH: float = 0.5
+    BOTSORT_APPEARANCE_THRESH: float = 0.25
+    BOTSORT_CMC_METHOD: str = "ecc"
     MAX_INITIAL_SNAPSHOTS: int = 5   # Số ảnh đủ điều kiện ban đầu gửi sang AI
 
     # Face Quality Filter — hard filter: face fail thì không gửi lên ai_service

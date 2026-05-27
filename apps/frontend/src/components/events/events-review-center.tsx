@@ -352,7 +352,7 @@ export function EventsReviewCenter({
             </Button>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[940px] table-fixed text-left text-sm">
+            <table className="w-full min-w-[860px] table-fixed text-left text-sm">
               <thead className="text-xs uppercase text-slate-500">
                 <tr className="border-b border-slate-200">
                   <th className="w-14 py-3">{t("events.table.index")}</th>
@@ -360,7 +360,6 @@ export function EventsReviewCenter({
                   <th className="w-40">{t("events.table.occurredAt")}</th>
                   <th className="w-56">{t("events.table.person")}</th>
                   <th className="w-48">{t("events.table.status")}</th>
-                  <th className="w-24">{t("events.table.score")}</th>
                   <th className="w-44 text-right">{t("events.table.action")}</th>
                 </tr>
               </thead>
@@ -390,7 +389,6 @@ export function EventsReviewCenter({
                       <td>
                         <EventStatusCell event={row} />
                       </td>
-                      <td>{formatPercent(row.score, t("common.unknown"))}</td>
                       <td>
                         <div className="flex justify-end gap-2">
                           {canReviewRow ? (
@@ -724,8 +722,6 @@ function EventDetailDrawer({
                 <DetailItem label={t("events.detail.source")} value={event.source} />
                 <DetailItem label={t("events.detail.person")} value={event.person_name ?? t("events.table.unknownPerson")} />
                 <DetailItem label={t("events.detail.status")} value={formatEventStatusText(event, t)} />
-                <DetailItem label={t("events.detail.score")} value={formatPercent(event.score, t("common.unknown"))} />
-                <DetailItem label={t("events.detail.spoofScore")} value={formatPercent(event.spoof_score, t("common.unknown"))} />
               </section>
             </div>
           </div>
@@ -863,11 +859,6 @@ function formatDateTimeLocalized(value: string, locale: string) {
     dateStyle: "short",
     timeStyle: "short",
   }).format(new Date(value));
-}
-
-function formatPercent(value: number | null | undefined, emptyLabel: string) {
-  if (value == null) return emptyLabel;
-  return `${Math.round(value * 100)}%`;
 }
 
 function getVisiblePageNumbers(currentPage: number, totalPages: number) {
