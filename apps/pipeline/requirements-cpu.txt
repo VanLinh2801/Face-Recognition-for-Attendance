@@ -1,0 +1,11 @@
+fastapi
+uvicorn[standard]
+websockets
+pydantic-settings
+httpx
+opencv-python
+numpy
+minio
+python-multipart
+redis
+onnxruntime
