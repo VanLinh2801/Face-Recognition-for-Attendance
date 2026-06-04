@@ -21,7 +21,8 @@ export function CameraOverlay({ boxes, className }: CameraOverlayProps) {
           className={cn(
             "absolute rounded-md border-[3px] shadow-[0_0_0_1px_rgba(15,23,42,0.9),0_0_18px_rgba(255,255,255,0.35)]",
             box.color,
-            box.tracking_state === "new" && "animate-pulse"
+            box.tracking_state === "new" && "animate-pulse",
+            box.tracking_state === "visual_tracking" && "border-dashed opacity-70"
           )}
           style={{
             left: box.left,

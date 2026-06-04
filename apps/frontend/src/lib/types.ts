@@ -313,7 +313,7 @@ export type BoundingBox = {
   height: number;
 };
 
-export type TrackingState = "new" | "tracking" | "lost";
+export type TrackingState = "new" | "tracking" | "visual_tracking" | "lost";
 export type AnalysisStatus = "detected" | "spoof" | "low_quality" | "ignored";
 
 export type OverlayTrack = {

@@ -3,7 +3,7 @@
     "ok": "OK",
     "cancel": "Hủy",
     "loading": "Đang tải...",
-    "unknown": "Không xác định",
+    "unknown": "Người lạ",
     "notAssigned": "Không trực thuộc",
     "actions": "Thao tác",
     "status": {
@@ -21,7 +21,25 @@
       "low": "Thấp",
       "entry": "Vào",
       "exit": "Ra",
-      "unknown": "Không xác định"
+      "unknown": "Người lạ"
+    }
+  },
+  "dashboard": {
+    "latestEvents": "Sự kiện gần đây",
+    "liveFeed": "Live feed",
+    "filters": {
+      "all": "Tất cả",
+      "recognition": "Nhận diện",
+      "unknown": "Người lạ",
+      "spoof": "Giả mạo"
+    },
+    "loadingEvents": "Đang tải dữ liệu sự kiện dashboard...",
+    "noEvents": "Không có sự kiện cho bộ lọc này.",
+    "eventTypes": {
+      "recognition": "Nhận diện",
+      "unknown": "Người lạ",
+      "spoof": "Giả mạo",
+      "registration": "Đăng ký"
     }
   },
   "language": {
@@ -41,7 +59,7 @@
     "empty": "Chưa có cảnh báo realtime nào.",
     "close": "Đóng thông báo",
     "kind": {
-      "unknown": "Không xác định",
+      "unknown": "Người lạ",
       "spoof": "Giả mạo"
     },
     "connection": {
@@ -621,25 +639,24 @@
   "events": {
     "page": {
       "title": "Sự kiện",
-      "description": "Review sự kiện nhận diện, không xác định và cảnh báo giả mạo từ một feed do backend cấp.",
+      "description": "Review sự kiện nhận diện, người lạ và cảnh báo giả mạo từ một feed do backend cấp.",
       "loadingPolicy": "Đang tải chính sách bộ lọc..."
     },
     "summary": {
       "recognition": "Nhận diện",
-      "unknown": "Không xác định",
+      "unknown": "Người lạ",
       "spoof": "Cảnh báo giả mạo",
       "needsReview": "Cần duyệt"
     },
     "filters": {
       "all": "Tất cả",
       "recognition": "Nhận diện",
-      "unknown": "Không xác định",
+      "unknown": "Người lạ",
       "spoof": "Giả mạo",
       "searchLabel": "Tìm kiếm",
       "searchPlaceholder": "Tìm theo mã sự kiện, nhân sự, nguồn",
       "from": "Từ",
       "to": "Đến",
-      "retentionHint": "Chỉ xem được dữ liệu trong {days} ngày gần nhất. Thời gian kết thúc tối đa là hiện tại + 1 giờ.",
       "previousMonth": "Tháng trước",
       "nextMonth": "Tháng sau",
       "time": "Giờ",
@@ -663,7 +680,7 @@
       "status": "Trạng thái",
       "score": "Điểm",
       "action": "Thao tác",
-      "unknownPerson": "Không xác định",
+      "unknownPerson": "Người lạ",
       "review": "Duyệt",
       "reviewed": "Đã duyệt",
       "view": "Xem",

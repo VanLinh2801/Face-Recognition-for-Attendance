@@ -4,7 +4,8 @@ websockets
 pydantic-settings
 httpx
 opencv-python
-numpy
+numpy<2
+norfair
 minio
 python-multipart
 redis

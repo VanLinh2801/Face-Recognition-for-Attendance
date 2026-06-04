@@ -4,14 +4,14 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { transformBBox } from "@/lib/overlay-utils";
-import type { OverlayRenderBox, BoundingBox } from "@/lib/types";
+import type { OverlayRenderBox, BoundingBox, TrackingState } from "@/lib/types";
 import type { VideoDimensions } from "@/components/dashboard/webrtc-player";
 
 const WS_URL = process.env.NEXT_PUBLIC_PIPELINE_WS_URL ?? "ws://localhost:8002/ws/bbox";
 const MAX_EXTRAP_MS = 150;
 const POSITION_LERP = 1;
 const SIZE_LERP = 0.75;
-const TRACK_EXPIRY_MS = 3000;
+const TRACK_EXPIRY_MS = 450;
 const IDENTITY_EXPIRY_MS = 30000;
 const IDENTITY_STORAGE_KEY = "pipeline_bbox_identities:v1";
 const WS_HEARTBEAT_INTERVAL_MS = 15000;
@@ -24,6 +24,7 @@ type Sample = {
   vx: number;
   vy: number;
   at: number;
+  state?: string;
 };
 type Track = {
   cur: Sample;
@@ -111,6 +112,7 @@ export function usePipelineBBoxStream(dims: VideoDimensions | null, enabled = tr
           vx: t.v[0],
           vy: t.v[1],
           at: now,
+          state: t.s,
         };
         const ex = tracks.current.get(t.t);
         if (ex) {
@@ -175,6 +177,7 @@ export function usePipelineBBoxStream(dims: VideoDimensions | null, enabled = tr
         const b: BoundingBox = { x: fx, y: fy, width: fww, height: fhh };
         const t = transformBBox(b, fw, fh, dims);
         const ident = identities.current.get(id);
+        const trackingState = normalizeTrackingState(s.state);
         out.push({
           track_id: id,
           left: t.left,
@@ -183,7 +186,7 @@ export function usePipelineBBoxStream(dims: VideoDimensions | null, enabled = tr
           height: t.height,
           color: ident?.color ?? "border-cyan-400",
           label: ident?.name ?? "",
-          tracking_state: "tracking",
+          tracking_state: trackingState,
           analysis_status: "detected",
           expiresAt: 0,
         });
@@ -288,6 +291,13 @@ export function usePipelineBBoxStream(dims: VideoDimensions | null, enabled = tr
 
 function lerp(a: number, b: number, t: number) {
   return a + (b - a) * t;
+}
+
+function normalizeTrackingState(value: unknown): TrackingState {
+  if (value === "new" || value === "tracking" || value === "visual_tracking" || value === "lost") {
+    return value;
+  }
+  return "tracking";
 }
 
 function hydrateIdentityCache() {

@@ -188,7 +188,6 @@ export default function EventsPage() {
           query={query}
           fromTime={fromTime}
           toTime={toTime}
-          retentionDays={filterPolicy?.retention_days ?? null}
           minTime={eventBoundaries?.minEventStart ?? null}
           maxTime={eventBoundaries?.maxEventEnd ?? null}
           selectedEventId={selectedEventId}

@@ -1,23 +1,23 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useTranslations } from "next-intl";
 import { AlertTriangle, CheckCircle2, Fingerprint, ShieldAlert } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import type { DashboardLatestEventFilter, DashboardLatestEventItem } from "@/lib/types";
 import { formatTime } from "@/lib/utils";
 
 function eventMeta(eventType: DashboardLatestEventItem["eventType"]) {
-  if (eventType === "spoof_alert.detected") return { label: "Spoof alert", icon: ShieldAlert, variant: "danger" as const };
-  if (eventType === "unknown_event.detected") return { label: "Unknown", icon: AlertTriangle, variant: "warning" as const };
-  if (eventType === "registration_processing.completed") return { label: "Registration", icon: Fingerprint, variant: "info" as const };
-  return { label: "Recognition", icon: CheckCircle2, variant: "success" as const };
+  if (eventType === "spoof_alert.detected") return { labelKey: "dashboard.eventTypes.spoof", icon: ShieldAlert, variant: "danger" as const };
+  if (eventType === "unknown_event.detected") return { labelKey: "dashboard.eventTypes.unknown", icon: AlertTriangle, variant: "warning" as const };
+  if (eventType === "registration_processing.completed") return { labelKey: "dashboard.eventTypes.registration", icon: Fingerprint, variant: "info" as const };
+  return { labelKey: "dashboard.eventTypes.recognition", icon: CheckCircle2, variant: "success" as const };
 }
 
-const FILTER_ITEMS: Array<{ label: string; value: DashboardLatestEventFilter }> = [
-  { label: "All", value: "all" },
-  { label: "Rec", value: "recognition" },
-  { label: "Unknown", value: "unknown" },
-  { label: "Spoof", value: "spoof" },
+const FILTER_ITEMS: Array<{ labelKey: string; value: DashboardLatestEventFilter }> = [
+  { labelKey: "dashboard.filters.all", value: "all" },
+  { labelKey: "dashboard.filters.recognition", value: "recognition" },
+  { labelKey: "dashboard.filters.unknown", value: "unknown" },
 ];
 
 export function LatestEvents({
@@ -29,6 +29,7 @@ export function LatestEvents({
   loading?: boolean;
   error?: string;
 }) {
+  const t = useTranslations();
   const [activeFilter, setActiveFilter] = useState<DashboardLatestEventFilter>("all");
 
   const visibleEvents = useMemo(() => {
@@ -47,10 +48,10 @@ export function LatestEvents({
     >
       <div className="border-b border-[var(--border)] p-4">
         <div className="flex items-center justify-between">
-          <h2 className="text-sm font-semibold">Latest events</h2>
-          <Badge variant="dark">Live feed</Badge>
+          <h2 className="text-sm font-semibold">{t("dashboard.latestEvents")}</h2>
+          <Badge variant="dark">{t("dashboard.liveFeed")}</Badge>
         </div>
-        <div className="mt-3 grid grid-cols-4 gap-1 rounded-md bg-[var(--background-muted)] p-1 text-xs text-[var(--foreground-soft)]">
+        <div className="mt-3 grid grid-cols-3 gap-1 rounded-md bg-[var(--background-muted)] p-1 text-xs text-[var(--foreground-soft)]">
           {FILTER_ITEMS.map((item) => (
             <button
               key={item.value}
@@ -62,16 +63,16 @@ export function LatestEvents({
               onClick={() => setActiveFilter(item.value)}
               type="button"
             >
-              {item.label}
+              {t(item.labelKey)}
             </button>
           ))}
         </div>
       </div>
       <div className="thin-scrollbar min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
-        {loading ? <div className="text-sm text-[var(--foreground-muted)]">Loading dashboard events...</div> : null}
+        {loading ? <div className="text-sm text-[var(--foreground-muted)]">{t("dashboard.loadingEvents")}</div> : null}
         {!loading && error ? <div className="text-sm text-[var(--danger)]">{error}</div> : null}
         {!loading && !error && visibleEvents.length === 0 ? (
-          <div className="text-sm text-[var(--foreground-muted)]">No events for the selected filter.</div>
+          <div className="text-sm text-[var(--foreground-muted)]">{t("dashboard.noEvents")}</div>
         ) : null}
         {!loading && !error && visibleEvents.map((event) => {
           const meta = eventMeta(event.eventType);
@@ -87,10 +88,12 @@ export function LatestEvents({
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-3">
-                    <Badge variant={meta.variant}>{meta.label}</Badge>
+                    <Badge variant={meta.variant}>{t(meta.labelKey)}</Badge>
                     <span className="font-mono text-xs text-[var(--foreground-muted)]">{formatTime(event.occurredAt)}</span>
                   </div>
-                  <div className="mt-2 truncate text-sm font-medium text-[var(--foreground)]">{event.subject}</div>
+                  <div className="mt-2 truncate text-sm font-medium text-[var(--foreground)]">
+                    {event.subject === "Unknown" ? t("common.unknown") : event.subject}
+                  </div>
                   <div className="mt-1 text-xs text-[var(--foreground-muted)]">
                     {event.channel}
                   </div>

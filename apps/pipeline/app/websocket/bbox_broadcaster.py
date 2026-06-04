@@ -49,6 +49,7 @@ class BBoxBroadcaster:
                 "b": [round(sx, 1), round(sy, 1), round(sw, 1), round(sh, 1)],
                 "v": det.get('velocity', [0, 0]),
                 "c": round(det.get('score', 0), 2),
+                "s": det.get('tracking_state', 'tracking'),
             })
 
         data = json.dumps({

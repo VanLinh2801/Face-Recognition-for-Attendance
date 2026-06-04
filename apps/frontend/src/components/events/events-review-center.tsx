@@ -58,7 +58,6 @@ export function EventsReviewCenter({
   query,
   fromTime,
   toTime,
-  retentionDays,
   minTime,
   maxTime,
   selectedEventId,
@@ -78,7 +77,6 @@ export function EventsReviewCenter({
   query: string;
   fromTime: string;
   toTime: string;
-  retentionDays: number | null;
   minTime: string | null;
   maxTime: string | null;
   selectedEventId?: string | null;
@@ -327,11 +325,6 @@ export function EventsReviewCenter({
               <DateTimePicker value={toTime} onChange={onToTimeChange} minValue={minTime} maxValue={maxTime} />
             </label>
           </div>
-          {retentionDays ? (
-            <div className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
-              {t("events.filters.retentionHint", { days: retentionDays })}
-            </div>
-          ) : null}
         </CardContent>
       </Card>
 

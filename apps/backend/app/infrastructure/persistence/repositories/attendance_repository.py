@@ -19,7 +19,7 @@ from app.infrastructure.persistence.models.spoof_alert_event_model import SpoofA
 from app.infrastructure.persistence.models.unknown_event_model import UnknownEventModel
 
 ATTENDANCE_TIMEZONE = ZoneInfo("Asia/Bangkok")
-LATE_AFTER_TIME = time(hour=8, minute=15)
+LATE_AFTER_TIME = time(hour=8, minute=0)
 
 
 @dataclass(slots=True)

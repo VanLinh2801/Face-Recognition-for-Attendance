@@ -154,9 +154,6 @@ export function CameraView() {
           <div className="absolute left-3 top-3 flex flex-wrap items-center gap-2 sm:left-5 sm:top-5">
             <Badge variant="danger">Live</Badge>
             <Badge variant="success">Camera online</Badge>
-            <Badge variant="dark">1920 x 1080</Badge>
-            <Badge variant="dark">30 FPS</Badge>
-            <Badge variant="dark">42 ms</Badge>
             {overlayStatusBadge}
             {pipelineStatusBadge}
           </div>

@@ -3,7 +3,7 @@
     "ok": "OK",
     "cancel": "Cancel",
     "loading": "Loading...",
-    "unknown": "Unknown",
+    "unknown": "Stranger",
     "notAssigned": "No parent",
     "actions": "Actions",
     "status": {
@@ -21,7 +21,25 @@
       "low": "Low",
       "entry": "Entry",
       "exit": "Exit",
-      "unknown": "Unknown"
+      "unknown": "Stranger"
+    }
+  },
+  "dashboard": {
+    "latestEvents": "Latest events",
+    "liveFeed": "Live feed",
+    "filters": {
+      "all": "All",
+      "recognition": "Rec",
+      "unknown": "Stranger",
+      "spoof": "Spoof"
+    },
+    "loadingEvents": "Loading dashboard events...",
+    "noEvents": "No events for the selected filter.",
+    "eventTypes": {
+      "recognition": "Recognition",
+      "unknown": "Stranger",
+      "spoof": "Spoof alert",
+      "registration": "Registration"
     }
   },
   "language": {
@@ -41,7 +59,7 @@
     "empty": "No realtime alerts yet.",
     "close": "Close notification",
     "kind": {
-      "unknown": "Unknown",
+      "unknown": "Stranger",
       "spoof": "Spoof"
     },
     "connection": {
@@ -51,7 +69,7 @@
       "disconnected": "Realtime disconnected"
     },
     "item": {
-      "unknownTitle": "Unknown person detected",
+      "unknownTitle": "Stranger detected",
       "spoofTitle": "Spoof alert detected",
       "cameraEvent": "Camera event",
       "track": "Track {id}"
@@ -621,25 +639,24 @@
   "events": {
     "page": {
       "title": "Events",
-      "description": "Review recognition, unknown, and spoof alerts from one backend-driven feed.",
+      "description": "Review recognition, stranger, and spoof alerts from one backend-driven feed.",
       "loadingPolicy": "Loading filter policy..."
     },
     "summary": {
       "recognition": "Recognition",
-      "unknown": "Unknown",
+      "unknown": "Stranger",
       "spoof": "Spoof alerts",
       "needsReview": "Needs review"
     },
     "filters": {
       "all": "All",
       "recognition": "Recognition",
-      "unknown": "Unknown",
+      "unknown": "Stranger",
       "spoof": "Spoof",
       "searchLabel": "Search",
       "searchPlaceholder": "Search event id, person, source",
       "from": "From",
       "to": "To",
-      "retentionHint": "Only the last {days} days of data are available. The maximum end time is now + 1 hour.",
       "previousMonth": "Previous month",
       "nextMonth": "Next month",
       "time": "Time",
@@ -663,7 +680,7 @@
       "status": "Status",
       "score": "Score",
       "action": "Action",
-      "unknownPerson": "Unknown",
+      "unknownPerson": "Stranger",
       "review": "Review",
       "reviewed": "Reviewed",
       "view": "View",

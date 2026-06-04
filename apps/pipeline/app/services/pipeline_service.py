@@ -104,8 +104,11 @@ class PipelineService:
         )
         detections = context.get('detections', [])
         if not detections:
+            context = self.face_tracker.process(context)
+            await self._broadcast_bboxes(context)
             if has_active_tracks or incomplete_tracks_exist:
-                await self._broadcast_clear(source_id, "no_detections")
+                if not context.get('all_tracked_detections'):
+                    await self._broadcast_clear(source_id, "no_detections")
             self._no_face_streak += 1
             if self._no_face_streak % 30 == 1:
                 logger.debug(f"[DETECTOR] No face x{self._no_face_streak}")
